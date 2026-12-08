@@ -1,0 +1,12 @@
+# Optional override when your EXISTING Nginx is a Docker container.
+# Start together with docker-compose.pi3.yml using -f ... -f ...
+# Assign EXISTING_NGINX_NETWORK in .env.pi3 based on `docker network ls`.
+services:
+  paper-reader:
+    networks:
+      - default
+      - nginx_external
+networks:
+  nginx_external:
+    external: true
+    name: ${EXISTING_NGINX_NETWORK:?Set EXISTING_NGINX_NETWORK to the Docker network used by Nginx}

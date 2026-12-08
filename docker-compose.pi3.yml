@@ -1,0 +1,17 @@
+# Webアプリのみ。GROBID / LLM は既定では必要ありません。
+services:
+  paper-reader:
+    build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${PAPER_READER_BIND:-127.0.0.1}:${PAPER_READER_PORT:-8501}:8501"
+    environment:
+      EXTRACTION_ENGINE: ${EXTRACTION_ENGINE:-pypdf}
+      GROBID_URL: ${GROBID_URL:-}
+      TRANSLATION_PROVIDER: ${TRANSLATION_PROVIDER:-browser}
+      LIBRETRANSLATE_URL: ${LIBRETRANSLATE_URL:-}
+      LIBRETRANSLATE_API_KEY: ${LIBRETRANSLATE_API_KEY:-}
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m

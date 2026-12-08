@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f7f8fb" />
+  <title>Paper Reader | 論文翻訳・読み上げ</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand"><div class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5.4C8.9 3.7 5.6 3.6 2.5 5v13.2c3.1-1.4 6.4-1.3 9.5.4m0-13.2c3.1-1.7 6.4-1.8 9.5-.4v13.2c-3.1-1.4-6.4-1.3-9.5.4m0-13.2v13.2"/></svg></div><div><strong>Paper Reader</strong><span>Research reading workspace</span></div></div>
+      <div class="service-row" aria-label="サービス状態"><span id="extractStatus" class="service-chip"><i></i>PDF解析 <b>確認中</b></span><span id="translationStatus" class="service-chip"><i></i>翻訳 <b>確認中</b></span></div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <div class="section-kicker">YOUR WORKSPACE</div>
+      <h1>論文を、<br>もっと読みやすく。</h1>
+      <p class="intro">PDFからタイトルと本文を抽出します。ブラウザ内蔵翻訳（または設定済み翻訳API）で日本語化し、標準音声機能で読み上げます。</p>
+
+      <div class="sidebar-section">
+        <div class="section-heading"><span class="circle-step">1</span><h2>論文を選択</h2></div>
+        <label id="dropzone" class="dropzone" for="pdfInput" tabindex="0" role="button" aria-label="PDFファイルを選択">
+          <span class="upload-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L8 8m4-4 4 4M4 16.5v2.3c0 .7.5 1.2 1.2 1.2h13.6c.7 0 1.2-.5 1.2-1.2v-2.3"/></svg></span>
+          <strong>PDFをここにドロップ</strong><span>またはクリックしてファイルを選択</span><small>PDFのみ / 最大30 MB</small>
+        </label>
+        <input id="pdfInput" type="file" accept=".pdf,application/pdf" hidden />
+        <div id="fileInfo" class="file-info hidden"><span id="fileName"></span><small id="fileSize"></small></div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-heading"><span class="circle-step">2</span><h2>翻訳設定</h2></div>
+        <label class="form-label" for="translationMode">翻訳方法（LLM不要）</label>
+        <select id="translationMode" class="field" aria-describedby="modelNote">
+          <option value="browser">Chrome / Edge 内蔵翻訳（無料・端末内処理）</option>
+          <option value="libretranslate">LibreTranslate（接続設定がある場合）</option>
+        </select>
+        <small id="modelNote" class="muted">翻訳パックが未インストールなら、翻訳開始ボタンでダウンロードします。HTTPSまたはlocalhostが必要です。</small>
+        <div class="language-row"><span>原文</span><strong>英語</strong></div>
+        <div class="language-row"><span>翻訳先</span><strong>日本語</strong></div>
+        <button id="retranslateBtn" class="secondary-button" disabled>日本語に翻訳する</button>
+      </div>
+
+      <div class="sidebar-section output-section">
+        <div class="section-heading"><span class="circle-step">3</span><h2>結果を保存</h2></div>
+        <div class="export-row"><button id="jsonBtn" class="export-button" disabled><span>JSON</span><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg></button><button id="txtBtn" class="export-button" disabled><span>TXT</span><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg></button></div>
+      </div>
+      <p class="sidebar-foot">PDF解析：pypdf / GROBID（任意） ・ 翻訳：ブラウザ / LibreTranslate（任意） ・ 音声：Web Speech API</p>
+    </aside>
+
+    <section class="workspace" aria-label="論文ビューア">
+      <div class="workspace-top">
+        <div><div class="section-kicker">DOCUMENT VIEW</div><h2>論文リーダー</h2></div>
+        <div id="processPill" class="process-pill"><span class="status-dot"></span><span id="processLabel">ファイルを選択してください</span></div>
+      </div>
+
+      <div class="doc-title-box">
+        <div class="meta-line"><span class="document-label">PAPER TITLE</span><span id="charCount" class="char-count"></span></div>
+        <h3 id="sourceTitle" class="source-title">論文をアップロードすると、ここにタイトルが表示されます。</h3>
+        <p id="targetTitle" class="target-title">翻訳後、ここに日本語タイトルが表示されます。</p>
+      </div>
+
+      <div id="progressWrap" class="progress-wrap hidden" aria-live="polite"><div class="progress-top"><span id="progressText">翻訳を準備しています</span><span id="progressRatio">0%</span></div><div class="progress-track"><div id="progressBar" class="progress-bar"></div></div><button id="cancelBtn" class="inline-button">中止</button></div>
+      <div id="message" class="message hidden" role="status" aria-live="polite"></div>
+
+      <div class="reading-toolbar">
+        <div class="toolbar-left"><span class="toolbar-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm13-1a6 6 0 010 8m2.8-11a10 10 0 010 14"/></svg></span><div><strong>音声で読む</strong><span>デバイスの標準音声を使用</span></div></div>
+        <div class="toolbar-controls">
+          <select id="speechSource" aria-label="読み上げる言語"><option value="translation">日本語訳</option><option value="original">原文</option></select>
+          <select id="voiceSelect" class="voice-select" aria-label="読み上げ音声"><option value="">音声を自動選択</option></select>
+          <label class="rate-control" for="rateSelect">速度 <select id="rateSelect" aria-label="読み上げ速度"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1.0×</option><option value="1.2">1.2×</option><option value="1.5">1.5×</option></select></label>
+          <button id="playBtn" class="play-button" disabled><svg viewBox="0 0 24 24"><path d="m9 5 11 7-11 7V5Z"/></svg><span>再生</span></button>
+          <button id="pauseBtn" class="icon-button" disabled aria-label="一時停止"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
+          <button id="stopBtn" class="icon-button" disabled aria-label="停止"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
+        </div>
+        <div id="speechProgress" class="speech-progress" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="panes">
+        <article class="pane"><div class="pane-header"><div><span class="pane-badge original-badge">ORIGINAL</span><h3>原文</h3></div><span id="originalStats">--</span></div><div id="originalBody" class="paper-body empty"><div class="empty-state"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm7 0v5h5M9 13h6M9 17h6"/></svg><strong>ここに原文を表示</strong><span>PDFから本文を抽出します</span></div></div></article>
+        <article class="pane"><div class="pane-header"><div><span class="pane-badge translated-badge">TRANSLATED</span><h3>日本語訳</h3></div><span id="translationStats">--</span></div><div id="translatedBody" class="paper-body translated-body empty"><div class="empty-state"><svg viewBox="0 0 24 24"><path d="m5 18 5-12 5 12M7 14h6M17 5v3m-3-1h6m-4 1c.5 3-1 5-4 7m3-5c1 2 3 4 5 5"/></svg><strong>ここに翻訳を表示</strong><span>ブラウザの翻訳機能、または翻訳APIで日本語化します</span></div></div></article>
+      </div>
+      <div class="workspace-footnote">※ 軽量なPDF文字抽出では2段組の読み順、タイトルや本文の境界を誤認する場合があります。数式・表・図は省略または簡略化される場合があります。読み上げ品質と利用可能な音声はブラウザとOSに依存します。</div>
+    </section>
+  </main>
+</body>
+</html>
